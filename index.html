@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMOJI_CRYPT | Zero Width Steganography</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #050a0e;
+    --surface: #0a1520;
+    --surface2: #0f1e2e;
+    --border: #1a3a4a;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --text: #c8e6f0;
+    --muted: #4a7a8a;
+    --glow: 0 0 20px rgba(0,229,255,0.3);
+    --glow2: 0 0 20px rgba(57,255,20,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Scanlines */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Grid noise background */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(5,10,14,0.97);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .sys-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 16px;
+    font-size: 10px;
+    color: var(--muted);
+    border-bottom: 1px solid rgba(26,58,74,0.5);
+    overflow: hidden;
+  }
+
+  .sys-bar .status {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .sys-bar .status span { color: var(--accent3); }
+  .sys-bar .brand { display: none; }
+
+  .nav {
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .nav::-webkit-scrollbar { display: none; }
+
+  .nav-logo {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 13px;
+    color: var(--accent);
+    text-shadow: var(--glow);
+    padding: 12px 0;
+    margin-right: 20px;
+    letter-spacing: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .nav a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 12px 12px;
+    transition: color 0.2s, border-bottom 0.2s;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .nav a:hover { color: var(--accent); }
+  .nav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── MAIN ── */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 16px 60px;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--accent3);
+    border: 1px solid rgba(57,255,20,0.3);
+    padding: 4px 12px;
+    margin-bottom: 16px;
+    animation: blink-border 2s infinite;
+  }
+
+  @keyframes blink-border {
+    0%, 100% { border-color: rgba(57,255,20,0.3); }
+    50% { border-color: rgba(57,255,20,0.8); box-shadow: var(--glow2); }
+  }
+
+  .hero h1 {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: clamp(28px, 9vw, 72px);
+    letter-spacing: clamp(2px, 1.5vw, 4px);
+    color: #fff;
+    text-shadow: 0 0 40px rgba(0,229,255,0.4), 0 0 80px rgba(0,229,255,0.15);
+    margin-bottom: 10px;
+    line-height: 1.1;
+  }
+
+  .hero h1 span { color: var(--accent); }
+
+  .hero-sub {
+    font-size: clamp(10px, 2.5vw, 13px);
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .hero-divider {
+    width: 60px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 16px auto;
+  }
+
+  /* ── BRIEFING ── */
+  .briefing {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .brief-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .brief-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  .brief-card h4 {
+    font-family: 'Orbitron', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .brief-card p {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .brief-card p strong { color: var(--text); }
+
+  /* ── PANELS ── */
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+  }
+
+  .panel-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: var(--glow2);
+    animation: pulse 2s infinite;
+    flex-shrink: 0;
+  }
+
+  .panel-dot.orange { background: var(--accent2); box-shadow: 0 0 8px rgba(255,107,53,0.5); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .panel-body { padding: 16px; }
+
+  .field-group { margin-bottom: 14px; }
+
+  .field-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  textarea, input[type="text"] {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 10px 12px;
+    resize: vertical;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+    line-height: 1.5;
+    -webkit-appearance: none;
+    border-radius: 0;
+  }
+
+  textarea:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(0,229,255,0.2), inset 0 0 20px rgba(0,229,255,0.03);
+  }
+
+  textarea { min-height: 70px; }
+
+  .emoji-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+
+  .emoji-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 5px 8px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.2s, box-shadow 0.2s;
+    line-height: 1;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    min-width: 36px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .emoji-btn:hover, .emoji-btn:active {
+    border-color: var(--accent);
+    transform: scale(1.1);
+    box-shadow: 0 0 10px rgba(0,229,255,0.2);
+  }
+
+  .emoji-btn.selected {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.1);
+    box-shadow: var(--glow);
+  }
+
+  .btn {
+    width: 100%;
+    padding: 13px 12px;
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    border: 1px solid;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 44px;
+  }
+
+  .btn-inject {
+    background: rgba(0,229,255,0.08);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-inject:hover, .btn-inject:active {
+    background: rgba(0,229,255,0.15);
+    box-shadow: var(--glow);
+  }
+
+  .btn-extract {
+    background: rgba(255,107,53,0.08);
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .btn-extract:hover, .btn-extract:active {
+    background: rgba(255,107,53,0.15);
+    box-shadow: 0 0 20px rgba(255,107,53,0.3);
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 0; height: 0;
+    background: rgba(255,255,255,0.05);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: width 0.4s, height 0.4s, opacity 0.4s;
+    opacity: 0;
+  }
+
+  .btn:active::after { width: 200px; height: 200px; opacity: 1; }
+
+  .output-area {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--border);
+    padding: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 54px;
+    margin-top: 10px;
+    font-style: italic;
+    position: relative;
+    word-break: break-all;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .output-area.has-data {
+    color: var(--accent3);
+    font-style: normal;
+    border-color: rgba(57,255,20,0.3);
+    box-shadow: var(--glow2);
+  }
+
+  .output-area.error {
+    color: #ff4444;
+    font-style: normal;
+    border-color: rgba(255,68,68,0.3);
+  }
+
+  .copy-btn {
+    display: none;
+    margin-top: 8px;
+    width: 100%;
+    background: transparent;
+    border: 1px solid rgba(57,255,20,0.4);
+    color: var(--accent3);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 44px;
+  }
+
+  .copy-btn:hover, .copy-btn:active {
+    background: rgba(57,255,20,0.1);
+    box-shadow: var(--glow2);
+  }
+
+  .copy-btn.visible { display: block; }
+
+  /* ── DOCS ── */
+  .docs {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 40px;
+  }
+
+  .docs-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    font-family: 'Orbitron', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+  }
+
+  .docs-body {
+    padding: 24px 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .docs-section h4 {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text);
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-badge {
+    display: inline-block;
+    background: rgba(0,229,255,0.08);
+    border: 1px solid rgba(0,229,255,0.2);
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 3px 8px;
+    margin-right: 6px;
+    margin-bottom: 8px;
+  }
+
+  .code-badge-label {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .marker-row { margin-bottom: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+
+  .sec-list { list-style: none; }
+  .sec-list li {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(26,58,74,0.4);
+    display: flex;
+    gap: 8px;
+    line-height: 1.5;
+  }
+
+  .sec-list li::before { content: '▸'; color: var(--accent2); flex-shrink: 0; }
+  .sec-list li strong { color: var(--text); }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid var(--border);
+    padding: 18px 16px;
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    line-height: 1.6;
+  }
+
+  .typing-cursor::after {
+    content: '_';
+    animation: blink 1s step-end infinite;
+    color: var(--accent);
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* ────────────────────────────────────────────
+     RESPONSIVE BREAKPOINTS
+  ──────────────────────────────────────────── */
+
+  /* Tablet: ≤ 720px → stack panels, keep briefing 2-col */
+  @media (max-width: 720px) {
+    main { padding: 30px 14px 50px; }
+
+    .panels {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .panel-title { font-size: 10px; letter-spacing: 1px; }
+
+    .docs-body {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+  }
+
+  /* Mobile: ≤ 500px → full single-column everything */
+  @media (max-width: 500px) {
+    main { padding: 24px 12px 48px; }
+
+    .sys-bar { padding: 5px 12px; }
+    .sys-bar .status { gap: 8px; }
+    .sys-bar .brand { display: block; font-size: 9px; }
+
+    /* Hide nav links on tiny screens, keep logo */
+    .nav { padding: 0 12px; }
+    .nav-logo { font-size: 12px; margin-right: 16px; }
+    .nav a { font-size: 10px; padding: 11px 10px; }
+
+    .hero { margin-bottom: 28px; }
+    .hero h1 { font-size: clamp(26px, 11vw, 40px); letter-spacing: 1px; }
+    .hero-tag { font-size: 9px; letter-spacing: 2px; }
+    .hero-sub { font-size: 10px; letter-spacing: 1.5px; }
+
+    .briefing {
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .brief-card { padding: 14px 16px; }
+    .brief-card h4 { font-size: 9px; }
+    .brief-card p { font-size: 12px; }
+
+    .panels { gap: 12px; margin-bottom: 24px; }
+
+    .panel-header { padding: 11px 14px; }
+    .panel-body { padding: 14px; }
+
+    .field-label { font-size: 9px; }
+
+    /* Larger emoji buttons for fat-finger taps */
+    .emoji-btn {
+      font-size: 18px;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 4px;
+    }
+
+    textarea { font-size: 14px; min-height: 80px; }
+    input[type="text"] { font-size: 14px; }
+
+    .btn { font-size: 10px; letter-spacing: 1px; padding: 14px 10px; }
+
+    .output-area { font-size: 12px; padding: 10px; }
+
+    .copy-btn {
+      font-size: 11px;
+      padding: 12px 14px;
+    }
+
+    .docs-header { font-size: 10px; padding: 12px 16px; }
+    .docs-body { padding: 18px 16px; }
+
+    .code-badge { font-size: 10px; padding: 3px 7px; }
+    .code-badge-label { font-size: 11px; }
+
+    footer { font-size: 9px; padding: 16px 12px; }
+  }
+
+  /* Very small: ≤ 360px — squeeze nav down */
+  @media (max-width: 360px) {
+    .nav a:not(.active) { display: none; }
+    .nav-logo { margin-right: 0; }
+    .hero h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <div class="hero">
+    <div class="hero-tag">● OPERATIONAL</div>
+    <h1>EMOJI_<span>CRYPT</span></h1>
+    <div class="hero-sub">ZERO WIDTH STEGANOGRAPHY</div>
+    <div class="hero-sub" style="color: var(--accent3)">● HIDDEN PAYLOAD INJECTION</div>
+    <div class="hero-divider"></div>
+  </div>
+
+  <div class="briefing">
+    <div class="brief-card">
+      <h4>▸ THE CONCEPT</h4>
+      <p>Emoji Smuggling hides secret data inside public messages using <strong>Zero Width Characters</strong>. It allows communication that bypasses standard content filters.</p>
+    </div>
+    <div class="brief-card">
+      <h4>▸ THE MECHANISM</h4>
+      <p>I inject invisible unicode binary markers (<strong>U+200B</strong>, <strong>U+200C</strong>) between emojis. The browser renders the icons, but the system sees the hidden payload.</p>
+    </div>
+  </div>
+
+  <div class="panels">
+    <!-- INJECT PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-dot"></div>
+        <div class="panel-title">INJECT PAYLOAD (HIDE)</div>
+      </div>
+      <div class="panel-body">
+        <div class="field-group">
+          <label class="field-label">VISIBLE COVER — EMOJIS:</label>
+          <div class="emoji-grid" id="emojiPicker">
+            <!-- populated by JS -->
+          </div>
+          <input type="text" id="emojiInput" placeholder="Or type/paste emojis here..." style="margin-top:8px;" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">SECRET MESSAGE:</label>
+          <textarea id="secretInput" rows="3" placeholder="Enter your hidden message..."></textarea>
+        </div>
+        <button class="btn btn-inject" onclick="injectPayload()">⬇ INJECT DATA</button>
+        <div class="output-area typing-cursor" id="injectOutput">// WAITING FOR INPUT STREAM...</div>
+        <button class="copy-btn" id="copyBtn" onclick="copyResult()">◈ COPY ENCRYPTED EMOJIS</button>
+      </div>
+    </div>
+
+    <!-- EXTRACT PANEL -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-dot orange"></div>
+        <div class="panel-title">EXTRACT PAYLOAD (REVEAL)</div>
+      </div>
+      <div class="panel-body">
+        <div class="field-group">
+          <label class="field-label">ANALYZE SUSPICIOUS TEXT:</label>
+          <textarea id="extractInput" rows="6" placeholder="Paste text with hidden payload..."></textarea>
+        </div>
+        <button class="btn btn-extract" onclick="extractPayload()">⬆ ANALYZE & EXTRACT</button>
+        <div class="output-area typing-cursor" id="extractOutput">// WAITING FOR DATA STREAM...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOCS -->
+  <div class="docs">
+    <div class="docs-header">▸ TECHNICAL DOCUMENTATION</div>
+    <div class="docs-body">
+      <div class="docs-section">
+        <h4>ZERO WIDTH MARKERS</h4>
+        <p style="font-size:12px; color:var(--muted); margin-bottom:16px;">This tool transforms text into binary and replaces it with non-printing characters:</p>
+        <div class="marker-row">
+          <span class="code-badge">U+200B</span>
+          <span class="code-badge-label">Zero Width Space (Binary 1)</span>
+        </div>
+        <div class="marker-row">
+          <span class="code-badge">U+200C</span>
+          <span class="code-badge-label">Zero Width Non-Joiner (Binary 0)</span>
+        </div>
+        <div class="marker-row">
+          <span class="code-badge">U+200D</span>
+          <span class="code-badge-label">Zero Width Joiner (Separator)</span>
+        </div>
+      </div>
+      <div class="docs-section">
+        <h4>SECURITY IMPLICATIONS</h4>
+        <ul class="sec-list">
+          <li><strong>Filter Evasion:</strong> Used to bypass social media moderation bots.</li>
+          <li><strong>Data Exfiltration:</strong> Can hide sensitive data in plain sight.</li>
+          <li><strong>Forensics:</strong> Detect by analyzing file size vs visible length.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  © 2026 WEB-PRO-SWASTI | EMOJI_CRYPT MODULE | ZERO WIDTH STEGANOGRAPHY ENGINE
+</footer>
+
+<script>
+  const ZWS  = '\u200B'; // 1
+  const ZWNJ = '\u200C'; // 0
+  const ZWJ  = '\u200D'; // separator
+
+  const EMOJIS = ['🔒','🛡️','🔐','💀','⚠️','🕵️','🎭','🌐','🔥','💣','🚀','👁️','🤖','📡','🎯','🧬','⚡','🔮','🌑','💎'];
+
+  const picker = document.getElementById('emojiPicker');
+  EMOJIS.forEach(e => {
+    const btn = document.createElement('button');
+    btn.className = 'emoji-btn';
+    btn.textContent = e;
+    btn.onclick = () => {
+      const inp = document.getElementById('emojiInput');
+      inp.value += e;
+    };
+    picker.appendChild(btn);
+  });
+
+  function textToBinary(text) {
+    return [...text].map(c => c.charCodeAt(0).toString(2).padStart(8, '0')).join('');
+  }
+
+  function binaryToText(bin) {
+    const bytes = bin.match(/.{1,8}/g) || [];
+    return bytes.map(b => String.fromCharCode(parseInt(b, 2))).join('');
+  }
+
+  function encodeToZW(text) {
+    const bin = textToBinary(text);
+    return bin.split('').map(b => b === '1' ? ZWS : ZWNJ).join('') + ZWJ;
+  }
+
+  function decodeFromZW(str) {
+    // Find zero-width sequences
+    const zwPattern = new RegExp(`[${ZWS}${ZWNJ}${ZWJ}]+`, 'gu');
+    let allZW = '';
+    for (const ch of str) {
+      if (ch === ZWS) allZW += '1';
+      else if (ch === ZWNJ) allZW += '0';
+    }
+    if (!allZW) return null;
+    try {
+      return binaryToText(allZW);
+    } catch(e) {
+      return null;
+    }
+  }
+
+  function injectPayload() {
+    const emojis = document.getElementById('emojiInput').value.trim();
+    const secret = document.getElementById('secretInput').value.trim();
+    const out = document.getElementById('injectOutput');
+    const copyBtn = document.getElementById('copyBtn');
+
+    out.classList.remove('has-data', 'error', 'typing-cursor');
+
+    if (!emojis) {
+      out.textContent = '// ERROR: NO COVER EMOJIS PROVIDED';
+      out.classList.add('error');
+      return;
+    }
+    if (!secret) {
+      out.textContent = '// ERROR: NO SECRET MESSAGE PROVIDED';
+      out.classList.add('error');
+      return;
+    }
+
+    const zwEncoded = encodeToZW(secret);
+    // Inject between emojis — spread the payload across emoji boundaries
+    const emojiArr = [...emojis];
+    let result = '';
+
+    // Distribute zw chars evenly between emojis
+    const perChar = Math.ceil(zwEncoded.length / Math.max(emojiArr.length - 1, 1));
+    let payloadIdx = 0;
+
+    for (let i = 0; i < emojiArr.length; i++) {
+      result += emojiArr[i];
+      if (i < emojiArr.length - 1 && payloadIdx < zwEncoded.length) {
+        const chunk = zwEncoded.slice(payloadIdx, payloadIdx + perChar);
+        result += chunk;
+        payloadIdx += perChar;
+      }
+    }
+    // Append remaining payload
+    if (payloadIdx < zwEncoded.length) {
+      result += zwEncoded.slice(payloadIdx);
+    }
+
+    out.textContent = result;
+    out.classList.add('has-data');
+    copyBtn.classList.add('visible');
+    out._payload = result;
+  }
+
+  function copyResult() {
+    const out = document.getElementById('injectOutput');
+    if (out._payload) {
+      navigator.clipboard.writeText(out._payload).then(() => {
+        const btn = document.getElementById('copyBtn');
+        const orig = btn.textContent;
+        btn.textContent = '✓ COPIED TO CLIPBOARD';
+        setTimeout(() => btn.textContent = orig, 2000);
+      });
+    }
+  }
+
+  function extractPayload() {
+    const input = document.getElementById('extractInput').value;
+    const out = document.getElementById('extractOutput');
+
+    out.classList.remove('has-data', 'error', 'typing-cursor');
+
+    if (!input.trim()) {
+      out.textContent = '// ERROR: NO INPUT DATA';
+      out.classList.add('error');
+      return;
+    }
+
+    const decoded = decodeFromZW(input);
+    if (!decoded || !decoded.trim() || decoded.split('').some(c => c.charCodeAt(0) < 9 || (c.charCodeAt(0) > 13 && c.charCodeAt(0) < 32))) {
+      // Try to be lenient
+      const cleaned = decoded ? decoded.replace(/[^\x20-\x7E\u00A0-\uFFFF]/g, '') : '';
+      if (cleaned.trim()) {
+        out.textContent = `// PAYLOAD EXTRACTED:\n${cleaned}`;
+        out.classList.add('has-data');
+      } else {
+        out.textContent = '// NO HIDDEN PAYLOAD DETECTED IN INPUT';
+        out.classList.add('error');
+      }
+      return;
+    }
+
+    out.textContent = `// PAYLOAD EXTRACTED:\n${decoded}`;
+    out.classList.add('has-data');
+  }
+
+  // Animate hero on load
+  document.querySelector('.hero h1').style.opacity = '0';
+  document.querySelector('.hero h1').style.transform = 'translateY(20px)';
+  setTimeout(() => {
+    document.querySelector('.hero h1').style.transition = 'opacity 0.6s, transform 0.6s';
+    document.querySelector('.hero h1').style.opacity = '1';
+    document.querySelector('.hero h1').style.transform = 'translateY(0)';
+  }, 100);
+</script>
+</body>
+</html>
